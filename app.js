@@ -514,7 +514,7 @@ function hkSend(){
   var t=hkTot(),s=D.sent[cur]||{p:0,f:0,c:0,k:0},o={},dec=false,inc=false;
   K4.forEach(function(k){o[k]=r1(t[k]-s[k]);if(o[k]<0)dec=true;if(o[k]>0)inc=true});
   if(dec||!inc)return;
-  var now=new Date(),H=12,M=0,S=0;
+  var now=new Date(),H=23,M=59,S=0;
   if(cur===ymd(now)){H=now.getHours();M=now.getMinutes();S=now.getSeconds()}
   var a=cur.split("-");
   var ds=MN[+a[1]-1]+" "+(+a[2])+", "+a[0]+" "+(H%12||12)+":"+p2(M)+":"+p2(S)+" "+(H<12?"AM":"PM");
