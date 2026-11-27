@@ -172,14 +172,16 @@ var KEYS={
   f:new RegExp("脂質[^0-9\\n]{0,8}?"+NUM),
   c:new RegExp("炭水化物[^0-9\\n]{0,8}?"+NUM)
 };
+function lk(ch){return new RegExp("(?:^|[^A-Za-z])"+ch+"(?![A-Za-z])[^0-9A-Za-z\\n]{0,4}?"+NUM,"i")}
+var KL={p:lk("P"),f:lk("F"),c:lk("C")};
 function parse(){
-  var t=half(scan.value).replace(/\s+/g," ").replace(/\s?\.\s?/g,".");
+  var t=half(scan.value).replace(/[Ａ-Ｚａ-ｚ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248)}).replace(/\s+/g," ").replace(/\s?\.\s?/g,".").replace(/([0-9]g)(?=[A-Za-z])/gi,"$1 ");
   if(t.replace(/\s/g,"")===""){scanmsg.textContent="";scanmsg.className="";return}
   var got={},n=0,m;
   var km=t.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:kcal|Kcal|KCAL|キロカロリー)/);
   if(km){got.k=Number(km[1]);n++}
   else{m=t.match(new RegExp("(?:エネルギー|熱量|カロリー)[^0-9\\n]{0,8}?"+NUM));if(m){got.k=Number(m[1]);n++}}
-  ["p","f","c"].forEach(function(k){var r=t.match(KEYS[k]);if(r){got[k]=Number(r[1]);n++}});
+  ["p","f","c"].forEach(function(k){var r=t.match(KEYS[k])||t.match(KL[k]);if(r){got[k]=Number(r[1]);n++}});
   if(n===0){scanmsg.textContent="数値を読み取れませんでした。たんぱく質・脂質・炭水化物などの文字が入っているか確認してください。";scanmsg.className="err";return}
   K4.forEach(function(i){el[i].value="";el[i].classList.remove("auto")});auto=null;
   K4.forEach(function(i){if(got[i]!==undefined)el[i].value=fmt(got[i])});
@@ -426,7 +428,7 @@ function catHtml(l){
 function sortBtn(id,on,len){var b=$(id);if(len<2)on=false;b.hidden=len<2;b.textContent=on?"完了":"並び替え";b.setAttribute("aria-pressed",on?"true":"false");return on}
 function btns(e,i,len,on,extra,del){
   return on?'<button class="mv" data-up="'+e.id+'" aria-label="上へ"'+(i===0?" disabled":"")+'>↑</button><button class="mv" data-dn="'+e.id+'" aria-label="下へ"'+(i===len-1?" disabled":"")+'>↓</button>'
-  :extra+'<button data-edit="'+e.id+'">編集</button><button data-'+del+'="'+e.id+'">削除</button>';
+  :extra+'<button data-'+del+'="'+e.id+'">削除</button>';
 }
 function info(e){return'<span>P '+fmt(e.p)+" / F "+fmt(e.f)+" / C "+fmt(e.c)+" / "+fmt(e.k)+' kcal</span>'}
 var gShown=null;
@@ -445,20 +447,24 @@ function rToday(){
   sortE=sortBtn("esort",sortE,l.length);
   $("elist").innerHTML=l.length?l.map(function(e,i){
     if(editE===String(e.id))return form(e,true);
-    return'<div class="item"><div class="n"><b>'+(e.cat?'<i class="tag" data-c="'+esc(e.cat)+'">'+esc(e.cat)+'</i>':'')+esc(e.name||"名称なし")+'</b>'+info(e)+'</div>'+btns(e,i,l.length,sortE,"","del")+'</div>'}).join(""):'<div class="rem">この日の記録はまだありません。「計算」または「Myリスト」から記録できます。</div>';
+    return'<div class="item"><div class="n"'+(sortE?'':' data-edit="'+e.id+'"')+'><b>'+(e.cat?'<i class="tag" data-c="'+esc(e.cat)+'">'+esc(e.cat)+'</i>':'')+esc(e.name||"名称なし")+'</b>'+info(e)+'</div>'+btns(e,i,l.length,sortE,"","del")+'</div>'}).join(""):'<div class="rem">この日の記録はまだありません。「計算」または「Myリスト」から記録できます。</div>';
   rHk();
 }
 $("esort").onclick=function(){sortE=!sortE;editE=null;rToday()};
 $("elist").addEventListener("change",fchange);
 $("elist").addEventListener("click",function(e){
-  var b=e.target.closest("button");if(!b)return;
+  var b=e.target.closest("button");
+  if(!b){
+    var nb=e.target.closest(".n[data-edit]");
+    if(nb){editE=nb.dataset.edit;rToday()}
+    return;
+  }
   var l=D.entries[cur]||[];
   if(b.dataset.del){
     if(!confirm("削除しますか?"))return;
     D.entries[cur]=l.filter(function(x){return String(x.id)!==b.dataset.del});
     if(!D.entries[cur].length)delete D.entries[cur];save();rToday();return;
   }
-  if(b.dataset.edit){editE=b.dataset.edit;rToday();return}
   if(b.dataset.cancel){editE=null;rToday();return}
   if(b.dataset.add){
     var a=readForm(b.closest(".edit"));if(!a)return;
@@ -603,12 +609,17 @@ function rMy(){
   sortM=sortBtn("msort",sortM,l.length);
   $("mylist").innerHTML=l.length?l.map(function(e,i){
     if(editM===String(e.id))return form(e,false);
-    return'<div class="item"><div class="n"><b>'+esc(e.name)+'</b>'+info(e)+'</div>'+btns(e,i,l.length,sortM,'<button data-use="'+e.id+'">記録</button>',"mdel")+'</div>'}).join(""):'<div class="rem">Myリストは空です。「計算」で4項目を入れて名前を付け、「Myリストに登録」を押してください。</div>';
+    return'<div class="item"><div class="n"'+(sortM?'':' data-edit="'+e.id+'"')+'><b>'+esc(e.name)+'</b>'+info(e)+'</div>'+btns(e,i,l.length,sortM,'<button data-use="'+e.id+'">記録</button>',"mdel")+'</div>'}).join(""):'<div class="rem">Myリストは空です。「計算」で4項目を入れて名前を付け、「Myリストに登録」を押してください。</div>';
 }
 $("msort").onclick=function(){sortM=!sortM;editM=null;rMy()};
 $("mylist").addEventListener("change",fchange);
 $("mylist").addEventListener("click",function(e){
-  var b=e.target.closest("button");if(!b)return;
+  var b=e.target.closest("button");
+  if(!b){
+    var nb=e.target.closest(".n[data-edit]");
+    if(nb){editM=nb.dataset.edit;rMy()}
+    return;
+  }
   var it;
   if(b.dataset.use){
     D.my.forEach(function(y){if(String(y.id)===b.dataset.use)it=y});if(!it)return;
@@ -621,8 +632,6 @@ $("mylist").addEventListener("click",function(e){
     $("mymsg").textContent=lab(cur)+"に記録しました。";
   }else if(b.dataset.mdel){
     if(confirm("Myリストから削除しますか?")){D.my=D.my.filter(function(y){return String(y.id)!==b.dataset.mdel});save();rMy()}
-  }else if(b.dataset.edit){
-    editM=b.dataset.edit;rMy();
   }else if(b.dataset.cancel){
     editM=null;rMy();
   }else if(b.dataset.save){
