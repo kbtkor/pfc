@@ -13,10 +13,23 @@ cloud:'<path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7h-1
 list:'<path d="M9 6l11 0"/><path d="M9 12l11 0"/><path d="M9 18l11 0"/><path d="M5 6l0 .01"/><path d="M5 12l0 .01"/><path d="M5 18l0 .01"/>',
 tag:'<path d="M7.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3z"/>',
 heartbeat:'<path d="M19.5 13.572l-7.5 7.428l-2.896 -2.868m-6.117 -8.104a5 5 0 0 1 9.013 -3.022a5 5 0 1 1 7.5 6.572"/><path d="M3 13h2l2 3l2 -6l1 3h3"/>',
-sparkles:'<path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6"/>'
+sparkles:'<path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6"/>',
+status:'<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 12l2 2l4 -4"/>'
 };
 function svg(n){return'<svg viewBox="0 0 24 24" aria-hidden="true">'+IC[n]+'</svg>'}
 [].forEach.call(document.querySelectorAll("[data-ic]"),function(e){e.innerHTML=svg(e.dataset.ic)});
+var AK="claude_pfc_act",stx;
+(function(){
+  var main=document.querySelector("main"),h1=main?main.querySelector("h1"):null,hd=document.createElement("header"),last="";
+  hd.id="hd";
+  hd.innerHTML='<div class="hdi"><div id="st"><b class="stt"><i class="ic">'+svg("status")+'</i>Status</b><span id="stx"></span></div></div>';
+  if(h1)hd.firstChild.insertBefore(h1,hd.firstChild.firstChild);
+  document.body.insertBefore(hd,main);
+  stx=$("stx");
+  try{last=localStorage.getItem(AK)||""}catch(e){}
+  stx.textContent=last||"なし";
+})();
+function act(t){stx.textContent=t;try{localStorage.setItem(AK,t)}catch(e){}}
 var KEY="claude_pfc_v1",CATS=["朝食","昼食","夕食","補食"],K4=["p","f","c","k"],TABS=["today","calc","my","hist","data"],curTab="today";
 try{screen.orientation.lock("portrait").catch(function(){})}catch(e){}
 function fix(d){
@@ -341,6 +354,7 @@ function aiAsk(){
     K4.forEach(function(i){el[i].value="";el[i].classList.remove("auto")});auto=null;
     ["p","f","c"].forEach(function(k){el[k].value=fmt(v[k])});
     calc(null);
+    act("AI検索で入力");
     var en=$("ename");
     if(!en.value.trim())en.value=q;
     if(web){
@@ -392,7 +406,7 @@ function recTo(date){
     K4.forEach(function(k){v[k]=Math.round(v[k]*m*10)/10});
     nm0=(nm0?nm0+" ":"")+"×"+m;
   }
-  v.name=nm0;if(cat)v.cat=cat;add(date,v);$("ename").value="";clr();$("cmult").value="1";qsync();sm(lab(date)+"に記録しました。「ホーム」で確認できます。");
+  v.name=nm0;if(cat)v.cat=cat;add(date,v);$("ename").value="";clr();$("cmult").value="1";qsync();sm(lab(date)+"に記録しました。「ホーム」で確認できます。");act("記録を追加");
   return true;
 }
 $("addlog").onclick=function(){recTo(cur)};
@@ -408,7 +422,7 @@ $("odgo").onclick=function(){
 $("addmy").onclick=function(){
   var v=vals(),nm=$("ename").value.trim();
   if(!v||!nm){sm("名前と4項目を入力してください。",1);return}
-  v.name=nm;v.id=uid();D.my.push(v);save();$("ename").value="";sm("Myリストに登録しました。");
+  v.name=nm;v.id=uid();D.my.push(v);save();$("ename").value="";sm("Myリストに登録しました。");act("Myリストに登録");
 };
 
 var KS=[["p","たんぱく質(P)","g","--p"],["f","脂質(F)","g","--f"],["c","炭水化物(C)","g","--c"],["k","カロリー","kcal","--k"]];
@@ -463,7 +477,7 @@ $("elist").addEventListener("click",function(e){
   if(b.dataset.del){
     if(!confirm("削除しますか?"))return;
     D.entries[cur]=l.filter(function(x){return String(x.id)!==b.dataset.del});
-    if(!D.entries[cur].length)delete D.entries[cur];save();rToday();return;
+    if(!D.entries[cur].length)delete D.entries[cur];save();act("記録を削除");rToday();return;
   }
   if(b.dataset.cancel){editE=null;rToday();return}
   if(b.dataset.add){
@@ -481,10 +495,10 @@ $("elist").addEventListener("click",function(e){
   if(b.dataset.save){
     var o=readForm(b.closest(".edit"));if(!o)return;
     l.forEach(function(x){if(String(x.id)===b.dataset.save){x.name=o.name;x.p=o.p;x.f=o.f;x.c=o.c;x.k=o.k;if(o.cat)x.cat=o.cat;else delete x.cat}});
-    save();editE=null;rToday();return;
+    save();act("記録を編集");editE=null;rToday();return;
   }
   if(b.dataset.up||b.dataset.dn){
-    if(mv(l,b.dataset.up||b.dataset.dn,b.dataset.up?-1:1)){save();rToday()}
+    if(mv(l,b.dataset.up||b.dataset.dn,b.dataset.up?-1:1)){save();act("記録を並び替え");rToday()}
   }
 });
 $("dprev").onclick=function(){cur=shift(cur,-1);editE=null;rToday()};
@@ -524,7 +538,7 @@ function hkSend(){
   if(cur===ymd(now)){H=now.getHours();M=now.getMinutes();S=now.getSeconds()}
   var a=cur.split("-");
   var ds=MN[+a[1]-1]+" "+(+a[2])+", "+a[0]+" "+(H%12||12)+":"+p2(M)+":"+p2(S)+" "+(H<12?"AM":"PM");
-  D.sent[cur]=t;save();rHk();
+  D.sent[cur]=t;save();act("ヘルスケアへ送信");rHk();
   var body={date:ds,p:o.p,f:o.f,c:o.c,k:o.k};
   location.href="shortcuts://run-shortcut?name="+encodeURIComponent("PFC送信")+"&input=text&text="+encodeURIComponent(JSON.stringify(body));
 }
@@ -532,9 +546,9 @@ hk.addEventListener("click",function(e){
   var b=e.target.closest("button");if(!b)return;
   var a=b.dataset.hk;
   if(a==="send")hkSend();
-  else if(a==="sync"){D.sent[cur]=hkTot();save();rHk()}
+  else if(a==="sync"){D.sent[cur]=hkTot();save();act("送信済みを現在の合計に合わせる");rHk()}
   else if(a==="reset"){
-    if(confirm("この日の送信記録を消します。ヘルスケアに入っているデータは消えません。よろしいですか?")){delete D.sent[cur];save();rHk()}
+    if(confirm("この日の送信記録を消します。ヘルスケアに入っているデータは消えません。よろしいですか?")){delete D.sent[cur];save();act("送信記録をリセット");rHk()}
   }
 });
 
@@ -556,7 +570,7 @@ $("gsave").onclick=function(){
   var g={},bad=false;
   K4.forEach(function(k){var n=num($("g"+k).value);if(n!==null&&isNaN(n))bad=true;g[k]=(n===null||isNaN(n))?0:n});
   if(bad){gm("数字(0以上)で入力してください。",1);return}
-  D.goalHist[cur]=g;save();
+  D.goalHist[cur]=g;save();act("目標を保存");
   K4.forEach(function(k){$("g"+k).classList.remove("auto")});gAuto=null;
   rToday();gm(lab(cur)+"以降の目標を保存しました。");
 };
@@ -585,7 +599,7 @@ function copyBox(okMsg){
   var b=$("bbox"),ng=function(){b.focus();b.select();bm("枠内の文字を全選択してコピーし、メモアプリなどに保存してください。")};
   try{navigator.clipboard.writeText(b.value).then(function(){bm(okMsg)},ng)}catch(x){ng()}
 }
-$("bout").onclick=function(){$("bbox").value=JSON.stringify(D);copyBox("コピーしました。メモアプリなどに貼り付けて保存してください。")};
+$("bout").onclick=function(){$("bbox").value=JSON.stringify(D);act("バックアップを書き出し");copyBox("コピーしました。メモアプリなどに貼り付けて保存してください。")};
 $("bcopy").onclick=function(){
   if(!$("bbox").value){bm("コピーする文字がありません。",1);return}
   copyBox("コピーしました。");
@@ -598,7 +612,7 @@ $("bin").onclick=function(){
     var o=JSON.parse(s);
     if(!o||typeof o!=="object"||(!o.entries&&!o.my&&!o.goal&&!o.goalHist))throw 0;
     if(!confirm("今のデータを、貼り付けた内容で置き換えます。よろしいですか?"))return;
-    D=fix(o);save();gShown=null;rCal();bm("復元しました。");
+    D=fix(o);save();act("バックアップを復元");gShown=null;rCal();bm("復元しました。");
   }catch(x){bm("読み込めませんでした。書き出した文字を、そのまま貼り付けてください。",1)}
 };
 
@@ -627,20 +641,20 @@ $("mylist").addEventListener("click",function(e){
     var r=function(v){return Math.round(v*m*10)/10};
     var ne={name:it.name+(m!==1?" ×"+m:""),p:r(it.p),f:r(it.f),c:r(it.c),k:r(it.k)};
     if(cat)ne.cat=cat;
-    add(cur,ne);
+    add(cur,ne);act("Myリストから記録");
     $("mult").value="1";cat="";csync();qsync();
     $("mymsg").textContent=lab(cur)+"に記録しました。";
   }else if(b.dataset.mdel){
-    if(confirm("Myリストから削除しますか?")){D.my=D.my.filter(function(y){return String(y.id)!==b.dataset.mdel});save();rMy()}
+    if(confirm("Myリストから削除しますか?")){D.my=D.my.filter(function(y){return String(y.id)!==b.dataset.mdel});save();act("Myリストを削除");rMy()}
   }else if(b.dataset.cancel){
     editM=null;rMy();
   }else if(b.dataset.save){
     var box=b.closest(".edit"),o=readForm(box);if(!o)return;
     if(!o.name){box.querySelector(".emsg").textContent="名前を入力してください。";return}
     D.my.forEach(function(y){if(String(y.id)===b.dataset.save){y.name=o.name;y.p=o.p;y.f=o.f;y.c=o.c;y.k=o.k}});
-    save();editM=null;rMy();
+    save();act("Myリストを編集");editM=null;rMy();
   }else if(b.dataset.up||b.dataset.dn){
-    if(mv(D.my,b.dataset.up||b.dataset.dn,b.dataset.up?-1:1)){save();rMy()}
+    if(mv(D.my,b.dataset.up||b.dataset.dn,b.dataset.up?-1:1)){save();act("Myリストを並び替え");rMy()}
   }
 });
 
