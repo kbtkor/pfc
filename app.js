@@ -594,26 +594,48 @@ $("cal").addEventListener("click",function(e){var b=e.target.closest(".day");if(
 $("mprev").onclick=function(){vm--;if(vm<1){vm=12;vy--}rCal()};
 $("mnext").onclick=function(){vm++;if(vm>12){vm=1;vy++}rCal()};
 $("mtoday").onclick=function(){cur=ymd(new Date());vy=+cur.slice(0,4);vm=+cur.slice(5,7);rCal()};
+$("bbox").parentNode.innerHTML='<b style="font-size:15px"><i class="ic">'+svg("cloud")+'</i>バックアップ</b>'
++'<div class="rem" style="margin:4px 0 8px">記録をファイルとして書き出しておくと、データが消えても復元できます。</div>'
++'<div style="display:flex;gap:8px"><button id="bout" style="flex:1" type="button">書き出し</button><button id="bin" style="flex:1" type="button">復元</button></div>'
++'<input type="file" id="bfile" accept="application/json,.json,text/plain" hidden>'
++'<div id="bmsg" class="rem" style="margin-top:8px" aria-live="polite"></div>';
 function bm(t,e){say("bmsg",t,e)}
-function copyBox(okMsg){
-  var b=$("bbox"),ng=function(){b.focus();b.select();bm("枠内の文字を全選択してコピーし、メモアプリなどに保存してください。")};
-  try{navigator.clipboard.writeText(b.value).then(function(){bm(okMsg)},ng)}catch(x){ng()}
+function bkDown(blob,name){
+  var u=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=u;a.download=name;a.style.display="none";
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){a.remove();URL.revokeObjectURL(u)},10000);
+  act("バックアップを書き出し");
+  bm("ファイルを書き出しました。ダウンロードしたファイルを確認してください。");
 }
-$("bout").onclick=function(){$("bbox").value=JSON.stringify(D);act("バックアップを書き出し");copyBox("コピーしました。メモアプリなどに貼り付けて保存してください。")};
-$("bcopy").onclick=function(){
-  if(!$("bbox").value){bm("コピーする文字がありません。",1);return}
-  copyBox("コピーしました。");
+$("bout").onclick=function(){
+  var json=JSON.stringify(D),name="Code_PFC_"+ymd(new Date())+".json",file=null;
+  try{file=new File([json],name,{type:"application/json"})}catch(x){file=null}
+  if(file&&navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+    navigator.share({files:[file]}).then(function(){
+      act("バックアップを書き出し");bm("書き出しました。");
+    }).catch(function(x){
+      if(x&&x.name==="AbortError"){bm("キャンセルしました。");return}
+      bkDown(new Blob([json],{type:"application/json"}),name);
+    });
+    return;
+  }
+  bkDown(new Blob([json],{type:"application/json"}),name);
 };
-$("bclr").onclick=function(){$("bbox").value="";bm("")};
-$("bin").onclick=function(){
-  var s=$("bbox").value.trim();
-  if(!s){bm("復元したい文字を、枠に貼り付けてください。",1);return}
-  try{
-    var o=JSON.parse(s);
-    if(!o||typeof o!=="object"||(!o.entries&&!o.my&&!o.goal&&!o.goalHist))throw 0;
-    if(!confirm("今のデータを、貼り付けた内容で置き換えます。よろしいですか?"))return;
-    D=fix(o);save();act("バックアップを復元");gShown=null;rCal();bm("復元しました。");
-  }catch(x){bm("読み込めませんでした。書き出した文字を、そのまま貼り付けてください。",1)}
+$("bin").onclick=function(){var f=$("bfile");f.value="";f.click()};
+$("bfile").onchange=function(){
+  var f=this.files&&this.files[0];if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    try{
+      var o=JSON.parse(String(rd.result));
+      if(!o||typeof o!=="object"||(!o.entries&&!o.my&&!o.goal&&!o.goalHist))throw 0;
+      if(!confirm("今のデータを、選んだファイルの内容で置き換えます。よろしいですか?"))return;
+      D=fix(o);save();act("バックアップを復元");gShown=null;rCal();bm("復元しました。");
+    }catch(x){bm("読み込めませんでした。書き出したファイルを選んでください。",1)}
+  };
+  rd.onerror=function(){bm("ファイルを読み込めませんでした。",1)};
+  rd.readAsText(f);
 };
 
 function rMy(){
