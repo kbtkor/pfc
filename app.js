@@ -30,6 +30,7 @@ var AK="claude_pfc_act",stx;
   stx.textContent=last||"なし";
 })();
 function act(t){stx.textContent=t;try{localStorage.setItem(AK,t)}catch(e){}}
+[$("esort"),$("msort")].forEach(function(b){if(b)b.remove()});
 var KEY="claude_pfc_v1",CATS=["朝食","昼食","夕食","補食"],K4=["p","f","c","k"],TABS=["today","calc","my","hist","data"],curTab="today";
 try{screen.orientation.lock("portrait").catch(function(){})}catch(e){}
 function fix(d){
@@ -83,12 +84,11 @@ function holidays(y){
 function isHol(d){return !!holidays(d.getFullYear())[ymd(d)]}
 var cur=ymd(new Date());
 var vy=+cur.slice(0,4),vm=+cur.slice(5,7);
-var sortE=false,sortM=false,editE=null,editM=null,cat="";
+var editE=null,editM=null,cat="";
 function goalFor(d){var best=null,k;for(k in D.goalHist){if(k<=d&&(best===null||k>best))best=k}return best===null?D.goal:D.goalHist[best]}
 function tot(l){var t={p:0,f:0,c:0,k:0};l.forEach(function(e){for(var k in t)t[k]+=e[k]});return t}
 function uid(){return Date.now()+"_"+Math.floor(Math.random()*1e4)}
 function add(date,e){e.id=uid();(D.entries[date]=D.entries[date]||[]).push(e);save()}
-function mv(arr,id,dir){var i=-1,j,t;arr.forEach(function(x,n){if(String(x.id)===id)i=n});j=i+dir;if(i<0||j<0||j>=arr.length)return false;t=arr[i];arr[i]=arr[j];arr[j]=t;return true}
 function solve(v,m){
   if(m==="k")return v.p*4+v.f*9+v.c*4;
   if(m==="p")return(v.k-v.f*9-v.c*4)/4;
@@ -439,10 +439,8 @@ function catHtml(l){
   });
   return any?'<div class="cg">'+h+'</div>':"";
 }
-function sortBtn(id,on,len){var b=$(id);if(len<2)on=false;b.hidden=len<2;b.textContent=on?"完了":"並び替え";b.setAttribute("aria-pressed",on?"true":"false");return on}
-function btns(e,i,len,on,extra,del){
-  return on?'<button class="mv" data-up="'+e.id+'" aria-label="上へ"'+(i===0?" disabled":"")+'>↑</button><button class="mv" data-dn="'+e.id+'" aria-label="下へ"'+(i===len-1?" disabled":"")+'>↓</button>'
-  :extra+'<button data-'+del+'="'+e.id+'">削除</button>';
+function btns(e,extra,del){
+  return extra+'<button data-'+del+'="'+e.id+'">削除</button>';
 }
 function info(e){return'<span>P '+fmt(e.p)+" / F "+fmt(e.f)+" / C "+fmt(e.c)+" / "+fmt(e.k)+' kcal</span>'}
 var gShown=null;
@@ -458,13 +456,11 @@ function rToday(){
   if(!G.k&&!G.p&&!G.f&&!G.c)h+='<div class="rem">「目標設定」を開くと、残りが表示されます。</div>';
   $("sum").innerHTML=h;
   var ch=catHtml(l),cb=$("cats");cb.innerHTML=ch;cb.hidden=!ch;
-  sortE=sortBtn("esort",sortE,l.length);
-  $("elist").innerHTML=l.length?l.map(function(e,i){
+  $("elist").innerHTML=l.length?l.map(function(e){
     if(editE===String(e.id))return form(e,true);
-    return'<div class="item"><div class="n"'+(sortE?'':' data-edit="'+e.id+'"')+'><b>'+(e.cat?'<i class="tag" data-c="'+esc(e.cat)+'">'+esc(e.cat)+'</i>':'')+esc(e.name||"名称なし")+'</b>'+info(e)+'</div>'+btns(e,i,l.length,sortE,"","del")+'</div>'}).join(""):'<div class="rem">この日の記録はまだありません。「計算」または「Myリスト」から記録できます。</div>';
+    return'<div class="item"><div class="n" data-edit="'+e.id+'"><b>'+(e.cat?'<i class="tag" data-c="'+esc(e.cat)+'">'+esc(e.cat)+'</i>':'')+esc(e.name||"名称なし")+'</b>'+info(e)+'</div>'+btns(e,"","del")+'</div>'}).join(""):'<div class="rem">この日の記録はまだありません。「計算」または「Myリスト」から記録できます。</div>';
   rHk();
 }
-$("esort").onclick=function(){sortE=!sortE;editE=null;rToday()};
 $("elist").addEventListener("change",fchange);
 $("elist").addEventListener("click",function(e){
   var b=e.target.closest("button");
@@ -496,9 +492,6 @@ $("elist").addEventListener("click",function(e){
     var o=readForm(b.closest(".edit"));if(!o)return;
     l.forEach(function(x){if(String(x.id)===b.dataset.save){x.name=o.name;x.p=o.p;x.f=o.f;x.c=o.c;x.k=o.k;if(o.cat)x.cat=o.cat;else delete x.cat}});
     save();act("記録を編集");editE=null;rToday();return;
-  }
-  if(b.dataset.up||b.dataset.dn){
-    if(mv(l,b.dataset.up||b.dataset.dn,b.dataset.up?-1:1)){save();act("記録を並び替え");rToday()}
   }
 });
 $("dprev").onclick=function(){cur=shift(cur,-1);editE=null;rToday()};
@@ -642,12 +635,10 @@ function rMy(){
   var l=D.my;
   $("mdest").textContent=lab(cur);
   qsync();csync();
-  sortM=sortBtn("msort",sortM,l.length);
-  $("mylist").innerHTML=l.length?l.map(function(e,i){
+  $("mylist").innerHTML=l.length?l.map(function(e){
     if(editM===String(e.id))return form(e,false);
-    return'<div class="item"><div class="n"'+(sortM?'':' data-edit="'+e.id+'"')+'><b>'+esc(e.name)+'</b>'+info(e)+'</div>'+btns(e,i,l.length,sortM,'<button data-use="'+e.id+'">記録</button>',"mdel")+'</div>'}).join(""):'<div class="rem">Myリストは空です。「計算」で4項目を入れて名前を付け、「Myリストに登録」を押してください。</div>';
+    return'<div class="item"><div class="n" data-edit="'+e.id+'"><b>'+esc(e.name)+'</b>'+info(e)+'</div>'+btns(e,'<button data-use="'+e.id+'">記録</button>',"mdel")+'</div>'}).join(""):'<div class="rem">Myリストは空です。「計算」で4項目を入れて名前を付け、「Myリストに登録」を押してください。</div>';
 }
-$("msort").onclick=function(){sortM=!sortM;editM=null;rMy()};
 $("mylist").addEventListener("change",fchange);
 $("mylist").addEventListener("click",function(e){
   var b=e.target.closest("button");
@@ -675,8 +666,6 @@ $("mylist").addEventListener("click",function(e){
     if(!o.name){box.querySelector(".emsg").textContent="名前を入力してください。";return}
     D.my.forEach(function(y){if(String(y.id)===b.dataset.save){y.name=o.name;y.p=o.p;y.f=o.f;y.c=o.c;y.k=o.k}});
     save();act("Myリストを編集");editM=null;rMy();
-  }else if(b.dataset.up||b.dataset.dn){
-    if(mv(D.my,b.dataset.up||b.dataset.dn,b.dataset.up?-1:1)){save();act("Myリストを並び替え");rMy()}
   }
 });
 
@@ -755,7 +744,7 @@ function prep(t){
   if(t==="data")rData();
 }
 function show(t){
-  sortE=false;sortM=false;editE=null;editM=null;closeLog();curTab=t;
+  editE=null;editM=null;closeLog();curTab=t;
   TABS.forEach(function(x){$("t-"+x).hidden=x!==t});
   [].forEach.call(document.querySelectorAll("#tabs button"),function(b){b.setAttribute("aria-selected",b.dataset.t===t?"true":"false")});
   prep(t);
@@ -764,6 +753,59 @@ function show(t){
 $("tabs").addEventListener("click",function(e){var b=e.target.closest("button");if(b)show(b.dataset.t)});
 
 var sx=0,sy=0,st=0,sok=false,smo=false,busy=false,dg=null,nc=0;
+var rd=null,rt=null,rp=null;
+function rdUpdate(){
+  var sc=window.pageYOffset,dy=rd.fy+sc-rd.y0,d=rd.items[rd.i],c=d.top+d.h/2+dy,to=0,n,s;
+  d.el.style.transform="translateY("+dy+"px)";
+  for(n=0;n<rd.items.length;n++){if(n!==rd.i&&rd.items[n].top+rd.items[n].h/2<c)to++}
+  for(n=0;n<rd.items.length;n++){
+    if(n===rd.i)continue;
+    s=0;
+    if(rd.i<to&&n>rd.i&&n<=to)s=-d.h;
+    else if(rd.i>to&&n>=to&&n<rd.i)s=d.h;
+    rd.items[n].el.style.transform=s?"translateY("+s+"px)":"";
+  }
+  rd.to=to;
+}
+function rdLoop(){
+  if(!rd)return;
+  var H=window.innerHeight,y=rd.fy,v=0;
+  if(y<130)v=-Math.min(18,Math.ceil((130-y)/7));
+  else if(y>H-130)v=Math.min(18,Math.ceil((y-(H-130))/7));
+  if(v)window.scrollBy(0,v);
+  rdUpdate();
+  rd.raf=requestAnimationFrame(rdLoop);
+}
+function rdStart(){
+  var it=rp&&rp.it,box=rp&&rp.box;
+  if(!it||!it.isConnected||editE||editM)return;
+  var els=[].filter.call(box.children,function(x){return x.classList.contains("item")});
+  var i=els.indexOf(it);
+  if(i<0||els.length<2)return;
+  var sc=window.pageYOffset;
+  var items=els.map(function(x){var r=x.getBoundingClientRect();return{el:x,top:r.top+sc,h:r.height}});
+  sok=false;
+  rd={items:items,i:i,to:i,y0:rp.y+sc,fy:rp.y,box:box,raf:0};
+  it.classList.add("dragging");
+  els.forEach(function(x){if(x!==it)x.classList.add("shift")});
+  document.body.classList.add("reorder");
+  rdLoop();
+}
+function rdMove(t){if(!rd)return;rd.fy=t.clientY;rdUpdate()}
+function rdEnd(ok){
+  if(!rd)return;
+  cancelAnimationFrame(rd.raf);
+  var r=rd,isE=r.box.id==="elist";
+  rd=null;nc=Date.now()+400;
+  document.body.classList.remove("reorder");
+  r.items.forEach(function(x){x.el.classList.remove("dragging");x.el.classList.remove("shift");x.el.style.transform=""});
+  if(ok&&r.to!==r.i){
+    var arr=isE?(D.entries[cur]||[]):D.my,mvd=arr.splice(r.i,1)[0];
+    arr.splice(r.to,0,mvd);
+    save();act(isE?"記録を並び替え":"Myリストを並び替え");
+  }
+  if(isE)rToday();else rMy();
+}
 function mkNb(dir){
   var i=TABS.indexOf(curTab)+dir;
   if(i<0||i>=TABS.length)return null;
@@ -825,7 +867,23 @@ document.addEventListener("touchstart",function(e){
   sok=!busy&&e.touches.length===1&&$("logv").hidden&&!editE&&!editM&&!e.target.closest("input,textarea,select,#tabs");
   smo=curTab==="hist"&&!!e.target.closest("#calzone");
 },{passive:true});
+document.addEventListener("touchstart",function(e){
+  if(rt){clearTimeout(rt);rt=null}
+  if(rd||busy||editE||editM||e.touches.length!==1||!$("logv").hidden)return;
+  var n=e.target.closest?e.target.closest(".n[data-edit]"):null;
+  if(!n)return;
+  var it=n.closest(".item"),box=it?it.parentNode:null;
+  if(!box||(box.id!=="elist"&&box.id!=="mylist"))return;
+  var t=e.touches[0];
+  rp={x:t.clientX,y:t.clientY,it:it,box:box};
+  rt=setTimeout(function(){rt=null;rdStart()},400);
+},{passive:true});
 document.addEventListener("touchmove",function(e){
+  if(rd){e.preventDefault();rdMove(e.touches[0]);return}
+  if(rt){
+    var q=e.touches[0];
+    if(Math.abs(q.clientX-rp.x)>10||Math.abs(q.clientY-rp.y)>10){clearTimeout(rt);rt=null}
+  }
   if(!sok)return;
   var t=e.touches[0],dx=t.clientX-sx,dy=t.clientY-sy;
   if(!dg){
@@ -848,10 +906,16 @@ document.addEventListener("touchmove",function(e){
   if(dg.t)$("t-"+dg.t).style.transform="translateX("+(dx+dir*W)+"px)";
 },{passive:false});
 document.addEventListener("touchend",function(e){
+  if(rt){clearTimeout(rt);rt=null}
+  if(rd){rdEnd(true);return}
   var t=e.changedTouches[0];sok=false;
   endDrag(t.clientX-sx,Date.now()-st);
 },{passive:true});
-document.addEventListener("touchcancel",function(){sok=false;endDrag(0,1)},{passive:true});
+document.addEventListener("touchcancel",function(){
+  if(rt){clearTimeout(rt);rt=null}
+  if(rd){rdEnd(false);return}
+  sok=false;endDrag(0,1);
+},{passive:true});
 show("today");
 })();
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){})})}
