@@ -160,3 +160,15 @@ body.reorder{-webkit-user-select:none;user-select:none}
 .ph{visibility:hidden;font-style:normal}
 .er{color:var(--err)}
 .bl{color:var(--p)}
+#dtbox{margin:0 0 12px}
+#dtbox .qrow{margin-top:0}
+.dtrow button[data-t="活動日"]{--cc:var(--p)}
+.dtrow button[data-t="通常日"]{--cc:var(--ink)}
+.dtrow button[data-t="休養日"]{--cc:var(--f)}
+.dtrow button{border-color:var(--cc,var(--line))}
+.dtrow button[aria-pressed="true"]{background:var(--cc);border-color:var(--cc)}
+.dtsync{text-align:right;margin-top:2px}
+.lnk{background:none;border:0;padding:4px 0;font-size:12px;color:var(--sub);text-decoration:underline}
+.lnk.err{color:var(--err)}
+.dt-a{color:var(--p)}
+.dt-r{color:var(--f)}
