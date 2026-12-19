@@ -34,7 +34,7 @@ function act(t){stx.textContent=t;try{localStorage.setItem(AK,t)}catch(e){}}
 var KEY="claude_pfc_v1",CATS=["朝食","昼食","夕食","補食"],K4=["p","f","c","k"],TABS=["today","calc","my","hist","data"],curTab="today";
 try{screen.orientation.lock("portrait").catch(function(){})}catch(e){}
 function fix(d){
-  d.goal=d.goal||{};d.goalHist=d.goalHist||{};d.entries=d.entries||{};d.my=d.my||[];d.sent=d.sent||{};
+  d.goal=d.goal||{};d.goalHist=d.goalHist||{};d.entries=d.entries||{};d.my=d.my||[];d.sent=d.sent||{};d.daytype=d.daytype||{};
   Object.keys(d.entries).forEach(function(k){(d.entries[k]||[]).forEach(function(e){if(e.cat==="間食")e.cat="補食"})});
   return d;
 }
@@ -446,6 +446,7 @@ function info(e){return'<span>P '+fmt(e.p)+" / F "+fmt(e.f)+" / C "+fmt(e.c)+" /
 var gShown=null;
 function rToday(){
   dest();$("dlabel").textContent=lab(cur)+(cur===ymd(new Date())?" 今日":"");
+  rDt();
   if(gShown!==cur){setGoals();gShown=cur}
   var G=goalFor(cur),l=D.entries[cur]||[],t=tot(l),h="";
   KS.forEach(function(s){var g=G[s[0]]||0,v=t[s[0]],th=s[0]==="k"?250:25;
@@ -497,6 +498,122 @@ $("elist").addEventListener("click",function(e){
 $("dprev").onclick=function(){cur=shift(cur,-1);editE=null;rToday()};
 $("dnext").onclick=function(){cur=shift(cur,1);editE=null;rToday()};
 $("dlabel").onclick=function(){cur=ymd(new Date());editE=null;rToday()};
+
+var DTYPES=["活動日","通常日","休養日"];
+function dtOf(d){var e=D.daytype&&D.daytype[d];return e&&DTYPES.indexOf(e.v)>=0?e.v:"通常日"}
+function dtCls(d){var t=dtOf(d);return t==="活動日"?" dt-a":(t==="休養日"?" dt-r":"")}
+function dtCol(d){var t=dtOf(d);return t==="活動日"?"var(--p)":(t==="休養日"?"var(--f)":"var(--ink)")}
+var dtbox=document.createElement("div");
+dtbox.id="dtbox";
+dtbox.innerHTML='<div class="qrow dtrow" id="dtrow">'+DTYPES.map(function(t){return'<button type="button" data-t="'+t+'" aria-pressed="false">'+t+'</button>'}).join("")+'</div><div class="dtsync"><button type="button" id="dtst" class="lnk"></button></div>';
+var dbar=document.querySelector("#t-today .datebar");dbar.parentNode.insertBefore(dtbox,dbar.nextSibling);
+function rDt(){
+  var t=dtOf(cur);
+  [].forEach.call(document.querySelectorAll("#dtrow button"),function(b){b.setAttribute("aria-pressed",b.dataset.t===t?"true":"false")});
+  $("dlabel").className=dtCls(cur).trim();
+}
+function gsApplyUI(){rDt();if(curTab==="data")rData();if(!$("logv").hidden)rLog()}
+var GS_KEY="claude_pfc_ghkey",GS_ID="claude_pfc_gistid",GS_FILE="code_daytype_sync.json",gsBusy=false,gsAgain=false,gsT=null;
+function gsTok(){try{return localStorage.getItem(GS_KEY)||""}catch(e){return""}}
+function gsShow(t,e){var b=$("dtst");b.textContent=t;b.className="lnk"+(e?" err":"")}
+function gsOk(e){return e&&DTYPES.indexOf(e.v)>=0&&typeof e.t==="number"?{v:e.v,t:e.t}:null}
+function gsErr(x){
+  var s=x&&x.st;
+  if(s===401)return{m:"トークンが正しくないか、期限切れです"};
+  if(s===403||s===429)return{m:"権限不足か、利用制限です(gist権限が必要)"};
+  if(s===404)return{m:"Gistが見つかりません"};
+  return{m:"エラー "+(s||"")};
+}
+function gh(method,path,body){
+  var o={method:method,cache:"no-store",headers:{"Authorization":"Bearer "+gsTok()}};
+  if(body){o.headers["Content-Type"]="application/json";o.body=JSON.stringify(body)}
+  return fetch("https://api.github.com"+path,o).then(function(r){
+    return r.json().catch(function(){return null}).then(function(d){return{ok:r.ok,st:r.status,d:d}});
+  });
+}
+function gsFind(page){
+  return gh("GET","/gists?per_page=100&page="+page).then(function(x){
+    if(!x.ok)throw gsErr(x);
+    var l=(x.d||[]).filter(function(g){return g.files&&g.files[GS_FILE]});
+    if(l.length)return l;
+    if((x.d||[]).length===100&&page<3)return gsFind(page+1);
+    return[];
+  });
+}
+function gsFindId(){
+  var id="";try{id=localStorage.getItem(GS_ID)||""}catch(e){}
+  if(id)return Promise.resolve(id);
+  return gsFind(1).then(function(l){
+    if(l.length){l.sort(function(a,b){return a.created_at<b.created_at?-1:1});return l[0].id}
+    var f={};f[GS_FILE]={content:"{}"};
+    return gh("POST","/gists",{description:"Code daytype sync",public:false,files:f}).then(function(y){
+      if(!y.ok||!y.d||!y.d.id)throw gsErr(y);
+      return y.d.id;
+    });
+  }).then(function(i){try{localStorage.setItem(GS_ID,i)}catch(e){}return i});
+}
+function gsRun(){
+  if(!gsTok())return;
+  if(gsBusy){gsAgain=true;return}
+  gsBusy=true;gsShow("同期: 通信中…");
+  gsFindId().then(function(id){
+    return gh("GET","/gists/"+id).then(function(x){
+      if(x.st===404){try{localStorage.removeItem(GS_ID)}catch(e){}}
+      if(!x.ok)throw gsErr(x);
+      var f=x.d&&x.d.files&&x.d.files[GS_FILE],rm={};
+      try{rm=f&&f.content?JSON.parse(f.content):{}}catch(e){rm={}}
+      if(!rm||typeof rm!=="object"||Array.isArray(rm))rm={};
+      var lm=D.daytype||{},out={},keys={},changed=[],push=false;
+      Object.keys(rm).forEach(function(k){keys[k]=1});
+      Object.keys(lm).forEach(function(k){keys[k]=1});
+      Object.keys(keys).forEach(function(k){
+        var l=gsOk(lm[k]),r=gsOk(rm[k]),w=(l&&r)?(l.t>r.t?l:r):(l||r);
+        if(!w)return;
+        out[k]=w;
+        if(!r||r.v!==w.v||r.t!==w.t)push=true;
+        if(!l||l.v!==w.v||l.t!==w.t)changed.push(k);
+      });
+      if(changed.length){D.daytype=out;save()}
+      if(!push)return changed;
+      var fl={};fl[GS_FILE]={content:JSON.stringify(out)};
+      return gh("PATCH","/gists/"+id,{files:fl}).then(function(y){if(!y.ok)throw gsErr(y);return changed});
+    });
+  }).then(function(changed){
+    gsBusy=false;gsShow("同期: 済み");
+    if(changed&&changed.length)gsApplyUI();
+    if(gsAgain){gsAgain=false;gsRun()}
+  }).catch(function(e){
+    gsBusy=false;gsAgain=false;
+    gsShow("同期: "+(e&&e.m?e.m:"通信できませんでした"),1);
+  });
+}
+function gsKick(){clearTimeout(gsT);gsT=setTimeout(gsRun,400)}
+function gsSet(){
+  var v;
+  if(!gsTok()){
+    v=prompt("GitHubのトークン(gistだけの権限)を貼り付けてください。");
+    if(v===null)return;
+    v=v.trim();if(!v)return;
+  }else{
+    v=prompt("新しいトークンを貼り付けると置き換えます。\n空欄でOKを押すと、今すぐ同期します。\n「削除」と入力すると、同期を解除します。");
+    if(v===null)return;
+    v=v.trim();
+    if(v==="削除"){
+      try{localStorage.removeItem(GS_KEY);localStorage.removeItem(GS_ID)}catch(e){}
+      gsShow("同期: 未設定");return;
+    }
+    if(!v){gsRun();return}
+  }
+  if(badKey(v)){alert("トークンに使えない文字が含まれています。トークンだけをコピーして、もう一度貼り付けてください。");return}
+  try{localStorage.setItem(GS_KEY,v);localStorage.removeItem(GS_ID)}catch(e){gsShow("同期: トークンを保存できませんでした",1);return}
+  gsRun();
+}
+gsShow(gsTok()?"同期: 通信中…":"同期: 未設定");
+$("dtst").onclick=gsSet;
+$("dtrow").addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;
+  D.daytype[cur]={v:b.dataset.t,t:Date.now()};save();act("日タイプを選択");rDt();gsKick();
+});
 
 var hk=document.createElement("div");
 hk.className="card";hk.id="hk";
@@ -695,7 +812,7 @@ function rData(){
   }
   rows.forEach(function(x,n){
     if(x.t&&x.t.k>0){var y=yl(x.t.k);s+='<rect x="'+r1(cx(n)-5)+'" y="'+y+'" width="10" height="'+r1(T+ph-y)+'" rx="2" style="fill:var(--sub);opacity:.45"/>'}
-    s+='<text x="'+cx(n)+'" y="'+(H-8)+'" text-anchor="middle">'+(+days[n].slice(8))+'</text>';
+    s+='<text x="'+cx(n)+'" y="'+(H-8)+'" text-anchor="middle" style="fill:'+dtCol(days[n])+'">'+(+days[n].slice(8))+'</text>';
   });
   function step(vals,fn,c){
     var d="",py=null;
@@ -729,7 +846,7 @@ function rLog(){
   $("loghd").innerHTML=ks.length?'<div class="lr hd"><span></span>'+hc("P","0"," c")+hc("F","0"," c")+hc("C","0"," c")+hc("kcal","000"," kk")+'</div>':"";
   $("loglist").innerHTML=ks.length?ks.map(function(d){
     var t=tot(D.entries[d]),g=goalFor(d),a=d.split("-");
-    return'<div class="lr"><span class="ld">'+a[0]+"年"+(+a[1])+"月"+(+a[2])+"日</span>"+c(t.p,g.p,25,10)+c(t.f,g.f,25,10)+c(t.c,g.c,25,10)+c(t.k,g.k,250,100)+'</div>'
+    return'<div class="lr"><span class="ld'+dtCls(d)+'">'+a[0]+"年"+(+a[1])+"月"+(+a[2])+"日</span>"+c(t.p,g.p,25,10)+c(t.f,g.f,25,10)+c(t.c,g.c,25,10)+c(t.k,g.k,250,100)+'</div>'
   }).join(""):'<div class="rem" style="padding:16px 0">記録がありません。</div>';
 }
 function closeLog(){$("logv").hidden=true;document.body.style.overflow=""}
@@ -917,5 +1034,7 @@ document.addEventListener("touchcancel",function(){
   sok=false;endDrag(0,1);
 },{passive:true});
 show("today");
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&gsTok())gsRun()});
+if(gsTok())gsRun();
 })();
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){})})}
